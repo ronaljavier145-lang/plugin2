@@ -176,11 +176,17 @@ clans:
   friendly-fire: false
   points-per-kill: 1
   invite-timeout-seconds: 60
+  # Nombre visible del clan (/clan displayname <texto>) con colores: &a, &l, &#RRGGBB, #RRGGBB
+  allow-colors: true
+  color-permission: ""          # vacio = cualquier lider puede usar colores. Ej: "vegacore.clan.colors" para dejarlo solo a rangos
+  max-displayname-length: 24    # largo maximo SIN contar los codigos de color
 
 # ------------------------------------------------------------
 koth:
   capture-seconds: 180        # tiempo que hay que mantener la zona sin ser disputado
   max-duration-minutes: 30    # si nadie captura, el evento termina solo
+  keep-capturing-when-contested: true   # true = si ya estas capturando y entra otro, el contador sigue hasta que salgas
+                                        # false = el contador se pausa mientras haya otro en la zona
   auto:
     enabled: false            # lanzar KOTH automaticamente rotando entre los que tengas listos
     interval-minutes: 60

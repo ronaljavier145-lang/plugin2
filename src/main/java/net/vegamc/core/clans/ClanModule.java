@@ -5,6 +5,7 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import net.vegamc.core.VegaCore;
+import net.vegamc.core.util.Colors;
 import net.vegamc.core.util.DataFile;
 import net.vegamc.core.util.Msg;
 import org.bukkit.Bukkit;
@@ -23,6 +24,7 @@ import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -39,11 +41,32 @@ public final class ClanModule implements CommandExecutor, TabCompleter, Listener
     public static final class Clan {
         public String name;
         public String tag;
+        /** Nombre visible con colores, tal como lo escribio el lider (&a, &#RRGGBB...). Vacio = usa name. */
+        public String display = "";
         public UUID owner;
         public final Set<UUID> members = new LinkedHashSet<>();
         public int points;
         public int kills;
         public long created;
+
+        private boolean noDisplay() {
+            return display == null || display.isBlank();
+        }
+
+        /** Para meter dentro de mensajes MiniMessage del plugin. */
+        public String displayMini() {
+            return noDisplay() ? name : Colors.mini(display);
+        }
+
+        /** Para PlaceholderAPI (formato clasico con hex incluido). */
+        public String displayLegacy() {
+            return noDisplay() ? name : Colors.legacy(display);
+        }
+
+        /** Sin colores. */
+        public String displayPlain() {
+            return noDisplay() ? name : Colors.plain(display);
+        }
     }
 
     private record Invite(Clan clan, long expires) {}
@@ -91,6 +114,7 @@ public final class ClanModule implements CommandExecutor, TabCompleter, Listener
                 Clan c = new Clan();
                 c.name = s.getString("name", key);
                 c.tag = s.getString("tag", "???");
+                c.display = s.getString("display", "");
                 c.owner = UUID.fromString(s.getString("owner", ""));
                 for (String m : s.getStringList("members")) c.members.add(UUID.fromString(m));
                 c.points = s.getInt("points");
@@ -112,6 +136,7 @@ public final class ClanModule implements CommandExecutor, TabCompleter, Listener
             Clan c = e.getValue();
             y.set(p + "name", c.name);
             y.set(p + "tag", c.tag);
+            y.set(p + "display", c.display);
             y.set(p + "owner", c.owner.toString());
             List<String> ms = new ArrayList<>();
             for (UUID m : c.members) ms.add(m.toString());
@@ -218,6 +243,7 @@ public final class ClanModule implements CommandExecutor, TabCompleter, Listener
             case "leave" -> leave(p);
             case "kick" -> kick(p, a);
             case "transfer" -> transfer(p, a);
+            case "displayname", "display" -> displayName(p, a);
             case "info" -> info(p, a);
             case "top" -> top(p);
             case "chat" -> {
@@ -239,6 +265,7 @@ public final class ClanModule implements CommandExecutor, TabCompleter, Listener
         Msg.send(p, "<yellow>/clan create <nombre> <tag> <dark_gray>| <yellow>/clan invite <jugador> <dark_gray>| <yellow>/clan accept");
         Msg.send(p, "<yellow>/clan leave <dark_gray>| <yellow>/clan kick <jugador> <dark_gray>| <yellow>/clan transfer <jugador> <dark_gray>| <yellow>/clan disband");
         Msg.send(p, "<yellow>/clan info [clan] <dark_gray>| <yellow>/clan top <dark_gray>| <yellow>/clan chat <dark_gray>| <yellow>/cc <mensaje>");
+        Msg.send(p, "<yellow>/clan displayname <texto|reset> <gray>- nombre visible con colores (&a, &l, &#RRGGBB)");
     }
 
     private void create(Player p, String[] a) {
@@ -281,7 +308,7 @@ public final class ClanModule implements CommandExecutor, TabCompleter, Listener
         byKey.put(name.toLowerCase(), clan);
         byMember.put(p.getUniqueId(), clan);
         file.dirty();
-        Msg.broadcast("<green>" + p.getName() + " <gray>fundo el clan <gold>" + clan.name + " <gray>[" + clan.tag + "]");
+        Msg.broadcast("<green>" + p.getName() + " <gray>fundo el clan <gold>" + clan.displayMini() + " <gray>[" + clan.tag + "]");
     }
 
     private void disband(Player p) {
@@ -407,13 +434,60 @@ public final class ClanModule implements CommandExecutor, TabCompleter, Listener
         tellClan(clan, "<gold>" + plugin.stats().nameOf(t) + " es el nuevo lider del clan.");
     }
 
+    private void displayName(Player p, String[] a) {
+        Clan clan = byMember.get(p.getUniqueId());
+        if (clan == null || !clan.owner.equals(p.getUniqueId())) {
+            Msg.send(p, "<red>Solo el lider puede cambiar el nombre visible del clan.");
+            return;
+        }
+        if (a.length < 2) {
+            Msg.send(p, "<red>Uso: /clan displayname <texto|reset> <gray>(acepta &a, &l, &#RRGGBB)");
+            return;
+        }
+        String raw = String.join(" ", Arrays.copyOfRange(a, 1, a.length)).trim();
+        if (raw.equalsIgnoreCase("reset")) {
+            clan.display = "";
+            file.dirty();
+            Msg.send(p, "<gray>Nombre visible restablecido.");
+            return;
+        }
+
+        String perm = plugin.getConfig().getString("clans.color-permission", "");
+        boolean canColor = plugin.getConfig().getBoolean("clans.allow-colors", true)
+                && (perm.isEmpty() || p.hasPermission(perm));
+        if (Colors.hasColor(raw) && !canColor) {
+            Msg.send(p, "<red>No tienes permiso para usar colores en el nombre del clan.");
+            return;
+        }
+
+        String plain = Colors.plain(raw);
+        int max = plugin.getConfig().getInt("clans.max-displayname-length", 24);
+        if (plain.length() < 2 || plain.length() > max) {
+            Msg.send(p, "<red>El nombre visible debe tener entre 2 y " + max + " caracteres (sin contar los colores).");
+            return;
+        }
+        if (!plain.matches("[\\p{L}\\p{N} _.\\-]+")) {
+            Msg.send(p, "<red>Solo letras, numeros, espacios, _ . y -");
+            return;
+        }
+        for (Clan other : byKey.values()) {
+            if (other != clan && (other.name.equalsIgnoreCase(plain) || other.displayPlain().equalsIgnoreCase(plain))) {
+                Msg.send(p, "<red>Ya existe otro clan con ese nombre.");
+                return;
+            }
+        }
+        clan.display = raw;
+        file.dirty();
+        Msg.send(p, "<green>Nombre visible actualizado: <white>" + clan.displayMini());
+    }
+
     private void info(Player p, String[] a) {
         Clan clan = a.length >= 2 ? byKey.get(a[1].toLowerCase()) : byMember.get(p.getUniqueId());
         if (clan == null) {
             Msg.send(p, "<red>Clan no encontrado.");
             return;
         }
-        Msg.raw(p, "<gradient:#ffb347:#ff5e62><bold>" + clan.name + "</bold></gradient> <gray>[" + clan.tag + "]");
+        Msg.raw(p, "<gold><bold>" + clan.displayMini() + "</bold> <gray>[" + clan.tag + "]");
         Msg.raw(p, "<gray>Lider: <white>" + plugin.stats().nameOf(clan.owner));
         Msg.raw(p, "<gray>Puntos: <yellow>" + clan.points + " <gray>Kills: <green>" + clan.kills);
         StringBuilder sb = new StringBuilder();
@@ -428,7 +502,7 @@ public final class ClanModule implements CommandExecutor, TabCompleter, Listener
         Msg.send(p, "<gold>Top clanes");
         int i = 1;
         for (Clan c : top(10)) {
-            Msg.raw(p, "<gray>" + i++ + ". <white>" + c.name + " <gray>[" + c.tag + "] <dark_gray>- <yellow>" + c.points + " pts");
+            Msg.raw(p, "<gray>" + i++ + ". <white>" + c.displayMini() + " <gray>[" + c.tag + "] <dark_gray>- <yellow>" + c.points + " pts");
         }
     }
 
@@ -436,7 +510,7 @@ public final class ClanModule implements CommandExecutor, TabCompleter, Listener
     public List<String> onTabComplete(CommandSender s, Command c, String label, String[] a) {
         List<String> out = new ArrayList<>();
         if (a.length == 1) {
-            out.addAll(List.of("create", "disband", "invite", "accept", "leave", "kick", "transfer", "info", "top", "chat"));
+            out.addAll(List.of("create", "disband", "invite", "accept", "leave", "kick", "transfer", "displayname", "info", "top", "chat"));
         } else if (a.length == 2) {
             switch (a[0].toLowerCase()) {
                 case "invite" -> Bukkit.getOnlinePlayers().forEach(pl -> out.add(pl.getName()));

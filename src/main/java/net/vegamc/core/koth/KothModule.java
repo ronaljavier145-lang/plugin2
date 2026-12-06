@@ -5,6 +5,7 @@ import net.kyori.adventure.text.Component;
 import net.vegamc.core.VegaCore;
 import net.vegamc.core.clans.ClanModule;
 import net.vegamc.core.quests.QuestType;
+import net.vegamc.core.util.Colors;
 import net.vegamc.core.util.DataFile;
 import net.vegamc.core.util.Gui;
 import net.vegamc.core.util.Items;
@@ -28,6 +29,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -45,9 +47,28 @@ public final class KothModule implements CommandExecutor, TabCompleter, Listener
         Location p1;
         Location p2;
         List<ItemStack> loot = new ArrayList<>();
+        String displayName = "";     // nombre visible con colores (&a, &#RRGGBB); vacio = name
+        int captureSeconds = 0;      // 0 = usa koth.capture-seconds de config
+        String barColor = "YELLOW";  // PINK, BLUE, RED, GREEN, YELLOW, PURPLE, WHITE
 
         Koth(String name) {
             this.name = name;
+        }
+
+        String display() {
+            return displayName == null || displayName.isBlank() ? name : displayName;
+        }
+
+        String displayMini() {
+            return Colors.mini(display());
+        }
+
+        BossBar.Color color() {
+            try {
+                return BossBar.Color.valueOf(barColor.toUpperCase());
+            } catch (IllegalArgumentException ex) {
+                return BossBar.Color.YELLOW;
+            }
         }
 
         boolean ready() {
@@ -82,6 +103,7 @@ public final class KothModule implements CommandExecutor, TabCompleter, Listener
     // Estado del evento activo
     private Koth active;
     private String capKey;
+    private String capLabel;
     private UUID capPlayer;
     private int progress;
     private int elapsed;
@@ -109,6 +131,32 @@ public final class KothModule implements CommandExecutor, TabCompleter, Listener
         return active == null ? "" : active.name;
     }
 
+    /** Nombre visible con colores en formato clasico (para PlaceholderAPI). */
+    public String activeDisplayLegacy() {
+        return active == null ? "" : Colors.legacy(active.display());
+    }
+
+    public String activeDisplayPlain() {
+        return active == null ? "" : Colors.plain(active.display());
+    }
+
+    /** Quien esta capturando (jugador o clan), sin colores. Vacio si nadie. */
+    public String holderLabel() {
+        return active == null || capLabel == null ? "" : capLabel;
+    }
+
+    /** Progreso de captura 0-100. */
+    public int progressPercent() {
+        if (active == null) return 0;
+        int need = captureNeeded(active);
+        return Math.min(100, Math.max(0, (int) Math.round(progress * 100.0 / need)));
+    }
+
+    private int captureNeeded(Koth k) {
+        int s = k.captureSeconds > 0 ? k.captureSeconds : plugin.getConfig().getInt("koth.capture-seconds", 180);
+        return Math.max(5, s);
+    }
+
     // ---------- Persistencia ----------
 
     private void load() {
@@ -121,6 +169,9 @@ public final class KothModule implements CommandExecutor, TabCompleter, Listener
             k.p1 = Locs.get(s, "pos1");
             k.p2 = Locs.get(s, "pos2");
             k.loot = Items.readList(s.getList("loot"));
+            k.displayName = s.getString("display-name", "");
+            k.captureSeconds = s.getInt("capture-seconds", 0);
+            k.barColor = s.getString("bar-color", "YELLOW");
             koths.put(name.toLowerCase(), k);
         }
     }
@@ -133,6 +184,9 @@ public final class KothModule implements CommandExecutor, TabCompleter, Listener
             if (k.p1 != null) Locs.put(y, p + ".pos1", k.p1);
             if (k.p2 != null) Locs.put(y, p + ".pos2", k.p2);
             y.set(p + ".loot", k.loot);
+            y.set(p + ".display-name", k.displayName);
+            y.set(p + ".capture-seconds", k.captureSeconds);
+            y.set(p + ".bar-color", k.barColor);
         }
     }
 
@@ -153,10 +207,11 @@ public final class KothModule implements CommandExecutor, TabCompleter, Listener
         capPlayer = null;
         progress = 0;
         elapsed = 0;
-        bar = BossBar.bossBar(Msg.parse("<gold>KOTH " + k.name), 0f, BossBar.Color.YELLOW, BossBar.Overlay.PROGRESS);
+        capLabel = null;
+        bar = BossBar.bossBar(Msg.parse("<gold>KOTH <white>" + k.displayMini()), 0f, k.color(), BossBar.Overlay.PROGRESS);
         for (Player p : Bukkit.getOnlinePlayers()) p.showBossBar(bar);
         Location c = k.center();
-        Msg.broadcast("<gold><bold>KOTH " + k.name + " <reset><gray>empezo! Zona en <white>" + c.getBlockX() + ", "
+        Msg.broadcast("<gold><bold>KOTH <reset><white>" + k.displayMini() + " <gray>empezo! Zona en <white>" + c.getBlockX() + ", "
                 + c.getBlockY() + ", " + c.getBlockZ() + " <gray>(" + c.getWorld().getName() + ")");
         task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 20L);
     }
@@ -168,8 +223,9 @@ public final class KothModule implements CommandExecutor, TabCompleter, Listener
             for (Player p : Bukkit.getOnlinePlayers()) p.hideBossBar(bar);
             bar = null;
         }
-        if (announce && active != null) Msg.broadcast("<gray>El KOTH <white>" + active.name + " <gray>termino sin ganador.");
+        if (announce && active != null) Msg.broadcast("<gray>El KOTH <white>" + active.displayMini() + " <gray>termino sin ganador.");
         active = null;
+        capLabel = null;
         capKey = null;
         capPlayer = null;
         progress = 0;
@@ -182,7 +238,12 @@ public final class KothModule implements CommandExecutor, TabCompleter, Listener
 
     private String labelOf(Player p) {
         ClanModule.Clan clan = plugin.clans() == null ? null : plugin.clans().clanOf(p.getUniqueId());
-        return clan != null ? "Clan " + clan.name : p.getName();
+        return clan != null ? "Clan " + clan.displayMini() : p.getName();
+    }
+
+    private String plainLabelOf(Player p) {
+        ClanModule.Clan clan = plugin.clans() == null ? null : plugin.clans().clanOf(p.getUniqueId());
+        return clan != null ? "Clan " + clan.displayPlain() : p.getName();
     }
 
     private void tick() {
@@ -191,7 +252,7 @@ public final class KothModule implements CommandExecutor, TabCompleter, Listener
             return;
         }
         elapsed++;
-        int need = Math.max(5, plugin.getConfig().getInt("koth.capture-seconds", 180));
+        int need = captureNeeded(active);
         int maxSeconds = plugin.getConfig().getInt("koth.max-duration-minutes", 30) * 60;
 
         Map<String, List<Player>> groups = new HashMap<>();
@@ -208,8 +269,9 @@ public final class KothModule implements CommandExecutor, TabCompleter, Listener
 
         // El que capturaba se fue de la zona: se reinicia el control.
         if (capKey != null && holders == null) {
-            if (groups.isEmpty()) Msg.broadcast("<gray>La zona del KOTH <white>" + active.name + " <gray>quedo libre.");
+            if (groups.isEmpty()) Msg.broadcast("<gray>La zona del KOTH <white>" + active.displayMini() + " <gray>quedo libre.");
             capKey = null;
+            capLabel = null;
             capPlayer = null;
             progress = 0;
         }
@@ -219,10 +281,16 @@ public final class KothModule implements CommandExecutor, TabCompleter, Listener
             boolean stillThere = false;
             for (Player p : holders) if (p.getUniqueId().equals(capPlayer)) stillThere = true;
             if (!stillThere) capPlayer = holders.get(0).getUniqueId();
-            progress++;
+            capLabel = plainLabelOf(holders.get(0));
             int intruders = groups.size() - 1;
-            status = "<green>" + labelOf(holders.get(0)) + " <gray>" + Locs.mmss(need - progress)
-                    + (intruders > 0 ? " <red>(" + intruders + " intentando quitarla)" : "");
+            boolean keepGoing = plugin.getConfig().getBoolean("koth.keep-capturing-when-contested", true);
+            if (intruders > 0 && !keepGoing) {
+                status = "<red>Disputada";
+            } else {
+                progress++;
+                status = "<green>" + labelOf(holders.get(0)) + " <gray>" + Locs.mmss(need - progress)
+                        + (intruders > 0 ? " <red>(" + intruders + " intentando quitarla)" : "");
+            }
             if (progress >= need) {
                 win(holders);
                 return;
@@ -238,7 +306,8 @@ public final class KothModule implements CommandExecutor, TabCompleter, Listener
             capKey = only.getKey();
             capPlayer = group.get(0).getUniqueId();
             progress = 1;
-            Msg.broadcast("<yellow>" + labelOf(group.get(0)) + " <gray>empezo a capturar <gold>" + active.name);
+            capLabel = plainLabelOf(group.get(0));
+            Msg.broadcast("<yellow>" + labelOf(group.get(0)) + " <gray>empezo a capturar <gold>" + active.displayMini());
             status = "<green>" + labelOf(group.get(0)) + " <gray>" + Locs.mmss(need - progress);
             if (progress >= need) {
                 win(group);
@@ -246,7 +315,7 @@ public final class KothModule implements CommandExecutor, TabCompleter, Listener
             }
         }
 
-        bar.name(Msg.parse("<gold>KOTH " + active.name + " <dark_gray>| " + status));
+        bar.name(Msg.parse("<gold>KOTH <white>" + active.displayMini() + " <dark_gray>| " + status));
         bar.progress(Math.min(1f, Math.max(0f, progress / (float) need)));
 
         if (elapsed >= maxSeconds) stop(true);
@@ -264,11 +333,11 @@ public final class KothModule implements CommandExecutor, TabCompleter, Listener
         String label = labelOf(main);
         stop(false);
 
-        Msg.broadcast("<gold><bold>" + label + " <reset><yellow>capturo el KOTH <white>" + k.name + "<yellow>!");
+        Msg.broadcast("<gold><bold>" + label + " <reset><yellow>capturo el KOTH <white>" + k.displayMini() + "<yellow>!");
         for (ItemStack it : k.loot) plugin.pending().give(main.getUniqueId(), it.clone());
         ConfigurationSection rewards = plugin.getConfig().getConfigurationSection("koth.rewards");
         for (Player w : winners) {
-            Rewards.give(plugin, w, rewards, Map.of("koth", k.name));
+            Rewards.give(plugin, w, rewards, Map.of("koth", k.name, "koth_display", Colors.plain(k.display())));
             if (plugin.quests() != null) plugin.quests().add(w, QuestType.KOTH_WINS, 1);
         }
     }
@@ -282,12 +351,25 @@ public final class KothModule implements CommandExecutor, TabCompleter, Listener
 
     @Override
     public boolean onCommand(CommandSender s, Command c, String label, String[] a) {
+        if (a.length >= 2 && a[0].equalsIgnoreCase("info") && s.hasPermission("vegacore.admin")) {
+            Koth k = koths.get(a[1].toLowerCase());
+            if (k == null) {
+                Msg.send(s, "<red>Ese KOTH no existe.");
+                return true;
+            }
+            Msg.send(s, "<gold>KOTH <white>" + k.name + " <gray>- nombre visible: <white>" + k.displayMini());
+            Msg.send(s, "<gray>Tiempo de captura: <white>" + captureNeeded(k) + "s"
+                    + (k.captureSeconds > 0 ? " <gray>(propio)" : " <gray>(el global de config)"));
+            Msg.send(s, "<gray>Color de barra: <white>" + k.color().name().toLowerCase()
+                    + " <gray>Loot: <white>" + k.loot.size() + " stacks <gray>Listo: " + (k.ready() ? "<green>si" : "<red>no"));
+            return true;
+        }
         if (a.length == 0 || a[0].equalsIgnoreCase("info")) {
             if (active == null) {
                 Msg.send(s, "<gray>No hay ningun KOTH activo. <white>/koth list");
             } else {
                 Location ctr = active.center();
-                Msg.send(s, "<gold>KOTH activo: <white>" + active.name + " <gray>en " + Locs.pretty(ctr));
+                Msg.send(s, "<gold>KOTH activo: <white>" + active.displayMini() + " <gray>en " + Locs.pretty(ctr));
             }
             return true;
         }
@@ -308,8 +390,8 @@ public final class KothModule implements CommandExecutor, TabCompleter, Listener
                     Msg.send(s, "<green>KOTH detenido.");
                 }
             }
-            case "create", "delete", "setpos1", "setpos2", "loot", "start", "tp" -> admin(s, sub, a);
-            default -> Msg.send(s, "<red>Subcomandos: list, create, delete, setpos1, setpos2, loot, start, stop, tp");
+            case "create", "delete", "setpos1", "setpos2", "loot", "start", "tp", "displayname", "time", "barcolor" -> admin(s, sub, a);
+            default -> Msg.send(s, "<red>Subcomandos: list, info, create, delete, setpos1, setpos2, loot, start, stop, tp, displayname, time, barcolor");
         }
         return true;
     }
@@ -341,6 +423,46 @@ public final class KothModule implements CommandExecutor, TabCompleter, Listener
                 koths.remove(key);
                 file.dirty();
                 Msg.send(s, "<green>KOTH eliminado.");
+            }
+            case "displayname" -> {
+                if (a.length < 3) {
+                    Msg.send(s, "<red>Uso: /koth displayname <koth> <texto|reset> <gray>(acepta &a, &l, &#RRGGBB)");
+                    return;
+                }
+                String raw = String.join(" ", Arrays.copyOfRange(a, 2, a.length)).trim();
+                k.displayName = raw.equalsIgnoreCase("reset") ? "" : raw;
+                file.dirty();
+                Msg.send(s, "<green>Nombre visible: <white>" + k.displayMini());
+            }
+            case "time" -> {
+                int secs;
+                try {
+                    secs = a.length >= 3 ? Integer.parseInt(a[2]) : -1;
+                } catch (NumberFormatException ex) {
+                    secs = -1;
+                }
+                if (secs < 0) {
+                    Msg.send(s, "<red>Uso: /koth time <koth> <segundos> <gray>(0 = usar el tiempo global)");
+                    return;
+                }
+                k.captureSeconds = secs;
+                file.dirty();
+                Msg.send(s, "<green>Tiempo de captura de " + k.name + ": <white>" + captureNeeded(k) + "s");
+            }
+            case "barcolor" -> {
+                BossBar.Color col = null;
+                if (a.length >= 3) {
+                    for (BossBar.Color c : BossBar.Color.values()) {
+                        if (c.name().equalsIgnoreCase(a[2])) col = c;
+                    }
+                }
+                if (col == null) {
+                    Msg.send(s, "<red>Uso: /koth barcolor <koth> <pink|blue|red|green|yellow|purple|white>");
+                    return;
+                }
+                k.barColor = col.name();
+                file.dirty();
+                Msg.send(s, "<green>Color de la barra: <white>" + col.name().toLowerCase());
             }
             case "start" -> {
                 if (active != null) Msg.send(s, "<red>Ya hay un KOTH activo.");
@@ -386,7 +508,11 @@ public final class KothModule implements CommandExecutor, TabCompleter, Listener
         List<String> out = new ArrayList<>();
         if (a.length == 1) {
             out.addAll(List.of("info", "list"));
-            if (s.hasPermission("vegacore.admin")) out.addAll(List.of("create", "delete", "setpos1", "setpos2", "loot", "start", "stop", "tp"));
+            if (s.hasPermission("vegacore.admin")) {
+                out.addAll(List.of("create", "delete", "setpos1", "setpos2", "loot", "start", "stop", "tp", "displayname", "time", "barcolor"));
+            }
+        } else if (a.length == 3 && s.hasPermission("vegacore.admin") && a[0].equalsIgnoreCase("barcolor")) {
+            for (BossBar.Color col : BossBar.Color.values()) out.add(col.name().toLowerCase());
         } else if (a.length == 2 && s.hasPermission("vegacore.admin") && !a[0].equalsIgnoreCase("create")) {
             for (Koth k : koths.values()) out.add(k.name);
         }

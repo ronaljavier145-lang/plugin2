@@ -15,9 +15,11 @@ import java.util.UUID;
  *
  * Jugador: level, xp, xp_next, kills, deaths, kdr, streak, best_streak, clan, clan_tag, clan_points,
  *          bounty_count, quests_done
- * Globales: koth_active, airdrops_active, bounty_targets
+ *          clan_display (con colores), clan_display_plain (sin colores)
+ * Globales: koth_active, koth_active_display, koth_active_plain, koth_holder, koth_progress,
+ *           airdrops_active, bounty_targets
  * Rankings: top_<level|kills|streak|best>_<N>_name / _value   (ej: %vega_top_kills_1_name%)
- *           clantop_<N>_name / _tag / _points
+ *           clantop_<N>_name / _display / _tag / _points
  */
 public final class VegaExpansion extends PlaceholderExpansion {
     private final VegaCore plugin;
@@ -56,6 +58,18 @@ public final class VegaExpansion extends PlaceholderExpansion {
             case "koth_active" -> {
                 return plugin.koth() == null || plugin.koth().activeName().isEmpty() ? "-" : plugin.koth().activeName();
             }
+            case "koth_active_display" -> {
+                return plugin.koth() == null || plugin.koth().activeName().isEmpty() ? "-" : plugin.koth().activeDisplayLegacy();
+            }
+            case "koth_active_plain" -> {
+                return plugin.koth() == null || plugin.koth().activeName().isEmpty() ? "-" : plugin.koth().activeDisplayPlain();
+            }
+            case "koth_holder" -> {
+                return plugin.koth() == null || plugin.koth().holderLabel().isEmpty() ? "-" : plugin.koth().holderLabel();
+            }
+            case "koth_progress" -> {
+                return String.valueOf(plugin.koth() == null ? 0 : plugin.koth().progressPercent());
+            }
             case "airdrops_active" -> {
                 return String.valueOf(plugin.airdrops() == null ? 0 : plugin.airdrops().activeCount());
             }
@@ -87,6 +101,7 @@ public final class VegaExpansion extends PlaceholderExpansion {
             ClanModule.Clan c = list.get(n - 1);
             return switch (parts[2]) {
                 case "name" -> c.name;
+                case "display" -> c.displayLegacy();
                 case "tag" -> c.tag;
                 case "points" -> String.valueOf(c.points);
                 default -> "";
@@ -108,6 +123,8 @@ public final class VegaExpansion extends PlaceholderExpansion {
             case "streak" -> String.valueOf(st.streak);
             case "best_streak" -> String.valueOf(st.bestStreak);
             case "clan" -> clan == null ? "-" : clan.name;
+            case "clan_display" -> clan == null ? "-" : clan.displayLegacy();
+            case "clan_display_plain" -> clan == null ? "-" : clan.displayPlain();
             case "clan_tag" -> clan == null ? "" : "[" + clan.tag + "]";
             case "clan_points" -> clan == null ? "0" : String.valueOf(clan.points);
             case "bounty_count" -> String.valueOf(plugin.bounties() == null ? 0 : plugin.bounties().countOn(id));
