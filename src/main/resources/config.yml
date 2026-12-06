@@ -1,0 +1,223 @@
+# ============================================================
+#  VegaCore - configuracion
+#  Formato de textos: MiniMessage (<red>, <gold>, <bold>, <gradient:#fff:#000>...)
+#  Recompensas: items ("MATERIAL:cantidad") y/o comandos de consola ({player} = jugador)
+#  Para cambiar de modulos activos hay que reiniciar el server.
+# ============================================================
+
+prefix: "<gradient:#ffb347:#ff5e62><bold>VEGA</bold></gradient> <dark_gray>»</dark_gray> "
+
+modules:
+  killeffects: true
+  quests: true
+  clans: true
+  bounties: true
+  killstreaks: true   # si AxKills ya te da rachas/premios, puedes desactivarlo para no duplicar
+  koth: true
+  duels: true
+  airdrops: true
+
+# ------------------------------------------------------------
+pvp:
+  xp-per-kill: 10                     # XP PvP base por kill
+  same-victim-cooldown-seconds: 120   # anti-farmeo: misma victima no cuenta de nuevo en este tiempo
+
+levels:
+  xp-curve: 50     # nivel = floor(sqrt(xp / curve)) + 1  -> nivel 2 = 50xp, 5 = 800xp, 10 = 4050xp
+  rewards:
+    5:
+      items: ["GOLDEN_APPLE:3"]
+      broadcast: "<gold>{player} <gray>alcanzo el nivel PvP <yellow>5"
+    10:
+      commands: []          # ej: "lp user {player} parent add vip"
+      items: ["DIAMOND:8"]
+      broadcast: "<gold>{player} <gray>alcanzo el nivel PvP <yellow>10"
+    25:
+      items: ["NETHERITE_INGOT:1"]
+      broadcast: "<gold>{player} <gray>alcanzo el nivel PvP <yellow>25"
+
+# ------------------------------------------------------------
+killstreaks:
+  xp-bonus-per-streak: 2     # XP extra = 2 * (racha-1), con tope
+  xp-bonus-cap: 40
+  milestones:                # premios al llegar a esa racha exacta
+    5:
+      broadcast: "<gold>{player} <gray>lleva una racha de <yellow>5<gray>!"
+      items: ["GOLDEN_APPLE:2"]
+    10:
+      broadcast: "<gold>{player} <gray>esta imparable: racha de <red>10<gray>!"
+      items: ["DIAMOND:4"]
+    15:
+      broadcast: "<gold>{player} <gray>racha de <red>15<gray>! Cuidado con ese jugador"
+      items: ["DIAMOND:8", "GOLDEN_APPLE:5"]
+    25:
+      broadcast: "<dark_red><bold>{player} lleva 25 kills seguidas!"
+      items: ["NETHERITE_INGOT:2"]
+  shutdown:                  # premio por cortar la racha de otro
+    min-streak: 5
+    broadcast: "<gold>{player} <gray>corto la racha de <yellow>{victim_streak} <gray>de <red>{victim}"
+    items: ["GOLD_INGOT:5"]
+  auto-bounty:               # el server pone recompensa sobre quien lleve una racha larga
+    enabled: true
+    every: 10                # racha 10, 20, 30...
+    items: ["DIAMOND:6", "GOLDEN_APPLE:4"]
+
+# ------------------------------------------------------------
+bounties:
+  max-items-per-target: 27   # maximo de items en la recompensa de un jugador
+  expire-days: 0             # 0 = nunca. Si expira, los items vuelven a quien los puso
+
+# ------------------------------------------------------------
+killeffects:
+  default: ""                # id de efecto por defecto para todos ("" = ninguno)
+  effects:
+    # permission vacio = lo puede usar cualquiera. Con LuckPerms: vegacore.killeffect.<id>
+    flames:
+      name: "<gold>Llamas"
+      icon: BLAZE_POWDER
+      particle: flame
+      count: 60
+      sound: "entity.blaze.shoot"
+      permission: ""
+    souls:
+      name: "<aqua>Almas"
+      icon: SOUL_LANTERN
+      particle: soul
+      count: 50
+      sound: "particle.soul_escape"
+      permission: "vegacore.killeffect.souls"
+    hearts:
+      name: "<light_purple>Corazones"
+      icon: PINK_DYE
+      particle: heart
+      count: 25
+      sound: "entity.player.levelup"
+      permission: "vegacore.killeffect.hearts"
+    totem:
+      name: "<green>Totem"
+      icon: TOTEM_OF_UNDYING
+      particle: totem_of_undying
+      count: 60
+      sound: "item.totem.use"
+      permission: "vegacore.killeffect.totem"
+    lightning:
+      name: "<yellow>Rayo"
+      icon: LIGHTNING_ROD
+      lightning: true
+      permission: "vegacore.killeffect.lightning"
+    explosion:
+      name: "<red>Explosion"
+      icon: TNT
+      particle: explosion
+      count: 3
+      sound: "entity.generic.explode"
+      permission: "vegacore.killeffect.explosion"
+
+# ------------------------------------------------------------
+quests:
+  per-day: 3
+  timezone: "America/New_York"   # a esta hora local se reinician las misiones (medianoche)
+  # tipos: KILLS, KILLSTREAK, KOTH_WINS, DUEL_WINS, AIRDROPS_LOOTED, BOUNTIES_CLAIMED
+  pool:
+    cazador:
+      name: "Cazador"
+      description: "Mata a 10 jugadores"
+      type: KILLS
+      amount: 10
+      icon: IRON_SWORD
+      rewards:
+        items: ["GOLDEN_APPLE:3"]
+    imparable:
+      name: "Imparable"
+      description: "Consigue una racha de 7"
+      type: KILLSTREAK
+      amount: 7
+      icon: DIAMOND_SWORD
+      rewards:
+        items: ["DIAMOND:3"]
+    rey_colina:
+      name: "Rey de la colina"
+      description: "Gana un KOTH"
+      type: KOTH_WINS
+      amount: 1
+      icon: GOLDEN_HELMET
+      rewards:
+        items: ["DIAMOND:5"]
+    duelista:
+      name: "Duelista"
+      description: "Gana 2 duelos"
+      type: DUEL_WINS
+      amount: 2
+      icon: SHIELD
+      rewards:
+        items: ["EXPERIENCE_BOTTLE:16"]
+    saqueador:
+      name: "Saqueador"
+      description: "Saquea un airdrop"
+      type: AIRDROPS_LOOTED
+      amount: 1
+      icon: CHEST
+      rewards:
+        items: ["DIAMOND:4"]
+    cazarrecompensas:
+      name: "Cazarrecompensas"
+      description: "Cobra una recompensa (bounty)"
+      type: BOUNTIES_CLAIMED
+      amount: 1
+      icon: PLAYER_HEAD
+      rewards:
+        items: ["GOLD_INGOT:8"]
+
+# ------------------------------------------------------------
+clans:
+  max-members: 10
+  max-name-length: 16
+  max-tag-length: 5
+  friendly-fire: false
+  points-per-kill: 1
+  invite-timeout-seconds: 60
+
+# ------------------------------------------------------------
+koth:
+  capture-seconds: 180        # tiempo que hay que mantener la zona sin ser disputado
+  max-duration-minutes: 30    # si nadie captura, el evento termina solo
+  auto:
+    enabled: false            # lanzar KOTH automaticamente rotando entre los que tengas listos
+    interval-minutes: 60
+  rewards:                    # extra para TODOS los ganadores (el loot con items/encantos se define con /koth loot)
+    items: []
+    commands: []              # ej: "crate givekey {player} koth 1"
+
+# ------------------------------------------------------------
+duels:
+  stakes-enabled: true        # permitir /duel <jugador> stake (apostar el item de la mano)
+  request-timeout-seconds: 30
+  countdown-seconds: 5
+  max-duration-seconds: 300   # 0 = sin limite. Si se agota: empate y se devuelven las apuestas
+  full-heal-on-start: true
+  blocked-commands:           # comandos prohibidos durante un duelo
+    - spawn
+    - home
+    - homes
+    - tp
+    - tpa
+    - tpaccept
+    - warp
+    - back
+    - kit
+    - kits
+    - pv
+    - ec
+    - enderchest
+
+# ------------------------------------------------------------
+airdrops:
+  # Las ZONAS las defines tu en el juego (/airdrop create <nombre>) y el cofre cae en ese bloque exacto.
+  warning-seconds: 60         # aviso antes de que caiga
+  unlock-seconds: 30          # el cofre cae bloqueado este tiempo (para que se junten los jugadores)
+  despawn-minutes: 10         # desaparece si nadie lo saquea
+  loot-amount: 8              # cuantos stacks del pool salen en cada airdrop (0 = todos)
+  auto:
+    enabled: false            # tambien se puede cambiar en juego con /airdrop auto on|off
+    interval-minutes: 30
+    mode: ROTATE              # ROTATE = una zona tras otra | RANDOM = una al azar | ALL = todas a la vez

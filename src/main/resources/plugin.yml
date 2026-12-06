@@ -1,0 +1,48 @@
+name: VegaCore
+version: '${version}'
+main: net.vegamc.core.VegaCore
+api-version: '26.1'
+author: VegaMC
+description: Plugin competitivo para BoxPvP (bounties, killstreaks, KOTH, duelos, clanes, misiones, airdrops)
+softdepend: [PlaceholderAPI, LuckPerms, WorldGuard, DeluxeCombat, Essentials]
+
+commands:
+  vegacore:
+    description: Administracion de VegaCore
+    aliases: [vc]
+    permission: vegacore.admin
+  vstats:
+    description: Estadisticas PvP
+    aliases: [pvpstats, nivel]
+  bounty:
+    description: Recompensas por cabezas (items)
+    aliases: [bounties, recompensa]
+  killeffect:
+    description: Elegir efecto de kill
+    aliases: [killeffects, ke]
+  quests:
+    description: Misiones diarias
+    aliases: [misiones, quest]
+  clan:
+    description: Sistema de clanes
+    aliases: [clans]
+  cc:
+    description: Chat de clan
+  koth:
+    description: Eventos KOTH
+  duel:
+    description: Duelos 1v1
+    aliases: [duelo, duels]
+  airdrop:
+    description: Airdrops en zonas fijas
+    aliases: [airdrops]
+  claim:
+    description: Reclamar items pendientes
+
+permissions:
+  vegacore.admin:
+    description: Administrar VegaCore
+    default: op
+  vegacore.killeffect.*:
+    description: Todos los efectos de kill
+    default: op

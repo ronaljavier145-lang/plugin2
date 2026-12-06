@@ -1,0 +1,383 @@
+package net.vegamc.core.koth;
+
+import net.kyori.adventure.bossbar.BossBar;
+import net.kyori.adventure.text.Component;
+import net.vegamc.core.VegaCore;
+import net.vegamc.core.clans.ClanModule;
+import net.vegamc.core.quests.QuestType;
+import net.vegamc.core.util.DataFile;
+import net.vegamc.core.util.Gui;
+import net.vegamc.core.util.Items;
+import net.vegamc.core.util.Locs;
+import net.vegamc.core.util.Msg;
+import net.vegamc.core.util.Rewards;
+import org.bukkit.Bukkit;
+import org.bukkit.GameMode;
+import org.bukkit.Location;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandExecutor;
+import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabCompleter;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.scheduler.BukkitTask;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * KOTH: zona cuboide definida por ti. Gana quien (jugador o clan) la mantenga sin ser disputado
+ * durante el tiempo de captura. El premio es el loot que configures + comandos/items de config.yml.
+ */
+public final class KothModule implements CommandExecutor, TabCompleter, Listener {
+
+    private static final class Koth {
+        final String name;
+        Location p1;
+        Location p2;
+        List<ItemStack> loot = new ArrayList<>();
+
+        Koth(String name) {
+            this.name = name;
+        }
+
+        boolean ready() {
+            return p1 != null && p2 != null && p1.getWorld().equals(p2.getWorld());
+        }
+
+        boolean contains(Location l) {
+            if (!ready() || !l.getWorld().equals(p1.getWorld())) return false;
+            double minX = Math.min(p1.getBlockX(), p2.getBlockX());
+            double maxX = Math.max(p1.getBlockX(), p2.getBlockX()) + 1;
+            double minY = Math.min(p1.getBlockY(), p2.getBlockY());
+            double maxY = Math.max(p1.getBlockY(), p2.getBlockY()) + 1;
+            double minZ = Math.min(p1.getBlockZ(), p2.getBlockZ());
+            double maxZ = Math.max(p1.getBlockZ(), p2.getBlockZ()) + 1;
+            return l.getX() >= minX && l.getX() < maxX
+                    && l.getY() >= minY && l.getY() < maxY
+                    && l.getZ() >= minZ && l.getZ() < maxZ;
+        }
+
+        Location center() {
+            return new Location(p1.getWorld(),
+                    (p1.getBlockX() + p2.getBlockX()) / 2.0 + 0.5,
+                    Math.max(p1.getBlockY(), p2.getBlockY()),
+                    (p1.getBlockZ() + p2.getBlockZ()) / 2.0 + 0.5);
+        }
+    }
+
+    private final VegaCore plugin;
+    private final DataFile file;
+    private final Map<String, Koth> koths = new LinkedHashMap<>();
+
+    // Estado del evento activo
+    private Koth active;
+    private String capKey;
+    private UUID capPlayer;
+    private int progress;
+    private int elapsed;
+    private BukkitTask task;
+    private BossBar bar;
+    private int rotation;
+
+    public KothModule(VegaCore plugin) {
+        this.plugin = plugin;
+        this.file = plugin.dataFile("koth.yml");
+        load();
+        file.beforeSave(this::write);
+        plugin.cmd("koth", this);
+        Bukkit.getPluginManager().registerEvents(this, plugin);
+
+        long period = Math.max(1, plugin.getConfig().getLong("koth.auto.interval-minutes", 60)) * 1200L;
+        Bukkit.getScheduler().runTaskTimer(plugin, this::autoStart, period, period);
+    }
+
+    public void disable() {
+        stop(false);
+    }
+
+    public String activeName() {
+        return active == null ? "" : active.name;
+    }
+
+    // ---------- Persistencia ----------
+
+    private void load() {
+        ConfigurationSection root = file.yaml().getConfigurationSection("koths");
+        if (root == null) return;
+        for (String name : root.getKeys(false)) {
+            ConfigurationSection s = root.getConfigurationSection(name);
+            if (s == null) continue;
+            Koth k = new Koth(name);
+            k.p1 = Locs.get(s, "pos1");
+            k.p2 = Locs.get(s, "pos2");
+            k.loot = Items.readList(s.getList("loot"));
+            koths.put(name.toLowerCase(), k);
+        }
+    }
+
+    private void write() {
+        YamlConfiguration y = file.yaml();
+        y.set("koths", null);
+        for (Koth k : koths.values()) {
+            String p = "koths." + k.name;
+            if (k.p1 != null) Locs.put(y, p + ".pos1", k.p1);
+            if (k.p2 != null) Locs.put(y, p + ".pos2", k.p2);
+            y.set(p + ".loot", k.loot);
+        }
+    }
+
+    // ---------- Evento ----------
+
+    private void autoStart() {
+        if (!plugin.getConfig().getBoolean("koth.auto.enabled", false) || active != null) return;
+        List<Koth> ready = new ArrayList<>();
+        for (Koth k : koths.values()) if (k.ready()) ready.add(k);
+        if (ready.isEmpty()) return;
+        start(ready.get(rotation++ % ready.size()));
+    }
+
+    private void start(Koth k) {
+        if (active != null) return;
+        active = k;
+        capKey = null;
+        capPlayer = null;
+        progress = 0;
+        elapsed = 0;
+        bar = BossBar.bossBar(Msg.parse("<gold>KOTH " + k.name), 0f, BossBar.Color.YELLOW, BossBar.Overlay.PROGRESS);
+        for (Player p : Bukkit.getOnlinePlayers()) p.showBossBar(bar);
+        Location c = k.center();
+        Msg.broadcast("<gold><bold>KOTH " + k.name + " <reset><gray>empezo! Zona en <white>" + c.getBlockX() + ", "
+                + c.getBlockY() + ", " + c.getBlockZ() + " <gray>(" + c.getWorld().getName() + ")");
+        task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 20L);
+    }
+
+    private void stop(boolean announce) {
+        if (task != null) task.cancel();
+        task = null;
+        if (bar != null) {
+            for (Player p : Bukkit.getOnlinePlayers()) p.hideBossBar(bar);
+            bar = null;
+        }
+        if (announce && active != null) Msg.broadcast("<gray>El KOTH <white>" + active.name + " <gray>termino sin ganador.");
+        active = null;
+        capKey = null;
+        capPlayer = null;
+        progress = 0;
+    }
+
+    private String keyOf(Player p) {
+        ClanModule.Clan clan = plugin.clans() == null ? null : plugin.clans().clanOf(p.getUniqueId());
+        return clan != null ? "c:" + clan.name.toLowerCase() : "p:" + p.getUniqueId();
+    }
+
+    private String labelOf(Player p) {
+        ClanModule.Clan clan = plugin.clans() == null ? null : plugin.clans().clanOf(p.getUniqueId());
+        return clan != null ? "Clan " + clan.name : p.getName();
+    }
+
+    private void tick() {
+        if (active == null || !active.ready()) {
+            stop(false);
+            return;
+        }
+        elapsed++;
+        int need = Math.max(5, plugin.getConfig().getInt("koth.capture-seconds", 180));
+        int maxSeconds = plugin.getConfig().getInt("koth.max-duration-minutes", 30) * 60;
+
+        Map<String, List<Player>> groups = new HashMap<>();
+        for (Player p : active.p1.getWorld().getPlayers()) {
+            if (p.isDead()) continue;
+            if (p.getGameMode() != GameMode.SURVIVAL && p.getGameMode() != GameMode.ADVENTURE) continue;
+            if (plugin.duels() != null && plugin.duels().isInDuel(p.getUniqueId())) continue;
+            if (!active.contains(p.getLocation())) continue;
+            groups.computeIfAbsent(keyOf(p), k -> new ArrayList<>()).add(p);
+        }
+
+        String status;
+        if (groups.isEmpty()) {
+            if (capKey != null) Msg.broadcast("<gray>La zona del KOTH <white>" + active.name + " <gray>quedo libre.");
+            capKey = null;
+            capPlayer = null;
+            progress = 0;
+            status = "<gray>Zona libre";
+        } else if (groups.size() > 1) {
+            status = "<red>Disputada";
+        } else {
+            Map.Entry<String, List<Player>> only = groups.entrySet().iterator().next();
+            List<Player> group = only.getValue();
+            if (!only.getKey().equals(capKey)) {
+                capKey = only.getKey();
+                progress = 0;
+                capPlayer = group.get(0).getUniqueId();
+                Msg.broadcast("<yellow>" + labelOf(group.get(0)) + " <gray>empezo a capturar <gold>" + active.name);
+            } else {
+                boolean stillThere = false;
+                for (Player p : group) if (p.getUniqueId().equals(capPlayer)) stillThere = true;
+                if (!stillThere) capPlayer = group.get(0).getUniqueId();
+            }
+            progress++;
+            status = "<green>" + labelOf(group.get(0)) + " <gray>" + Locs.mmss(need - progress);
+            if (progress >= need) {
+                win(group);
+                return;
+            }
+        }
+
+        bar.name(Msg.parse("<gold>KOTH " + active.name + " <dark_gray>| " + status));
+        bar.progress(Math.min(1f, Math.max(0f, progress / (float) need)));
+
+        if (elapsed >= maxSeconds) stop(true);
+    }
+
+    private void win(List<Player> winners) {
+        Koth k = active;
+        Player main = winners.get(0);
+        for (Player p : winners) {
+            if (p.getUniqueId().equals(capPlayer)) {
+                main = p;
+                break;
+            }
+        }
+        String label = labelOf(main);
+        stop(false);
+
+        Msg.broadcast("<gold><bold>" + label + " <reset><yellow>capturo el KOTH <white>" + k.name + "<yellow>!");
+        for (ItemStack it : k.loot) plugin.pending().give(main.getUniqueId(), it.clone());
+        ConfigurationSection rewards = plugin.getConfig().getConfigurationSection("koth.rewards");
+        for (Player w : winners) {
+            Rewards.give(plugin, w, rewards, Map.of("koth", k.name));
+            if (plugin.quests() != null) plugin.quests().add(w, QuestType.KOTH_WINS, 1);
+        }
+    }
+
+    @EventHandler
+    public void onJoin(PlayerJoinEvent e) {
+        if (bar != null) e.getPlayer().showBossBar(bar);
+    }
+
+    // ---------- Comandos ----------
+
+    @Override
+    public boolean onCommand(CommandSender s, Command c, String label, String[] a) {
+        if (a.length == 0 || a[0].equalsIgnoreCase("info")) {
+            if (active == null) {
+                Msg.send(s, "<gray>No hay ningun KOTH activo. <white>/koth list");
+            } else {
+                Location ctr = active.center();
+                Msg.send(s, "<gold>KOTH activo: <white>" + active.name + " <gray>en " + Locs.pretty(ctr));
+            }
+            return true;
+        }
+        String sub = a[0].toLowerCase();
+        if (sub.equals("list")) {
+            Msg.send(s, "<gold>KOTHs: <white>" + (koths.isEmpty() ? "ninguno" : String.join(", ", koths.keySet())));
+            return true;
+        }
+        if (!s.hasPermission("vegacore.admin")) {
+            Msg.send(s, "<red>No tienes permiso.");
+            return true;
+        }
+        switch (sub) {
+            case "stop" -> {
+                if (active == null) Msg.send(s, "<red>No hay KOTH activo.");
+                else {
+                    stop(true);
+                    Msg.send(s, "<green>KOTH detenido.");
+                }
+            }
+            case "create", "delete", "setpos1", "setpos2", "loot", "start", "tp" -> admin(s, sub, a);
+            default -> Msg.send(s, "<red>Subcomandos: list, create, delete, setpos1, setpos2, loot, start, stop, tp");
+        }
+        return true;
+    }
+
+    private void admin(CommandSender s, String sub, String[] a) {
+        if (a.length < 2) {
+            Msg.send(s, "<red>Uso: /koth " + sub + " <nombre>");
+            return;
+        }
+        String key = a[1].toLowerCase();
+        if (sub.equals("create")) {
+            if (koths.containsKey(key)) {
+                Msg.send(s, "<red>Ya existe.");
+                return;
+            }
+            koths.put(key, new Koth(a[1]));
+            file.dirty();
+            Msg.send(s, "<green>KOTH creado. Ahora usa /koth setpos1 " + a[1] + " y /koth setpos2 " + a[1]);
+            return;
+        }
+        Koth k = koths.get(key);
+        if (k == null) {
+            Msg.send(s, "<red>Ese KOTH no existe.");
+            return;
+        }
+        switch (sub) {
+            case "delete" -> {
+                if (active == k) stop(false);
+                koths.remove(key);
+                file.dirty();
+                Msg.send(s, "<green>KOTH eliminado.");
+            }
+            case "start" -> {
+                if (active != null) Msg.send(s, "<red>Ya hay un KOTH activo.");
+                else if (!k.ready()) Msg.send(s, "<red>Faltan posiciones (setpos1/setpos2 en el mismo mundo).");
+                else start(k);
+            }
+            case "setpos1", "setpos2", "loot", "tp" -> {
+                if (!(s instanceof Player p)) {
+                    s.sendMessage("Solo jugadores.");
+                    return;
+                }
+                if (sub.equals("setpos1") || sub.equals("setpos2")) {
+                    Location l = p.getLocation().getBlock().getLocation();
+                    if (sub.equals("setpos1")) k.p1 = l;
+                    else k.p2 = l;
+                    file.dirty();
+                    Msg.send(p, "<green>" + sub + " guardada en " + Locs.pretty(l));
+                } else if (sub.equals("tp")) {
+                    if (k.ready()) p.teleport(k.center());
+                    else Msg.send(p, "<red>El KOTH no tiene zona.");
+                } else {
+                    openLoot(p, k);
+                }
+            }
+            default -> {
+            }
+        }
+    }
+
+    private void openLoot(Player p, Koth k) {
+        Gui gui = new Gui(54, Msg.parse("<dark_gray>Loot KOTH: " + k.name)).locked(false);
+        for (ItemStack it : k.loot) gui.getInventory().addItem(it.clone());
+        gui.onClose(e -> {
+            k.loot = Items.contents(gui.getInventory());
+            file.dirty();
+            if (e.getPlayer() instanceof Player pl) Msg.send(pl, "<green>Loot guardado (" + k.loot.size() + " stacks).");
+        });
+        p.openInventory(gui.getInventory());
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender s, Command c, String label, String[] a) {
+        List<String> out = new ArrayList<>();
+        if (a.length == 1) {
+            out.addAll(List.of("info", "list"));
+            if (s.hasPermission("vegacore.admin")) out.addAll(List.of("create", "delete", "setpos1", "setpos2", "loot", "start", "stop", "tp"));
+        } else if (a.length == 2 && s.hasPermission("vegacore.admin") && !a[0].equalsIgnoreCase("create")) {
+            for (Koth k : koths.values()) out.add(k.name);
+        }
+        out.removeIf(x -> !x.toLowerCase().startsWith(a[a.length - 1].toLowerCase()));
+        return out;
+    }
+}
