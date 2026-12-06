@@ -204,28 +204,41 @@ public final class KothModule implements CommandExecutor, TabCompleter, Listener
         }
 
         String status;
-        if (groups.isEmpty()) {
-            if (capKey != null) Msg.broadcast("<gray>La zona del KOTH <white>" + active.name + " <gray>quedo libre.");
+        List<Player> holders = capKey == null ? null : groups.get(capKey);
+
+        // El que capturaba se fue de la zona: se reinicia el control.
+        if (capKey != null && holders == null) {
+            if (groups.isEmpty()) Msg.broadcast("<gray>La zona del KOTH <white>" + active.name + " <gray>quedo libre.");
             capKey = null;
             capPlayer = null;
             progress = 0;
+        }
+
+        if (holders != null) {
+            // Quien ya capturaba sigue dentro: el contador NO se detiene aunque entren otros.
+            boolean stillThere = false;
+            for (Player p : holders) if (p.getUniqueId().equals(capPlayer)) stillThere = true;
+            if (!stillThere) capPlayer = holders.get(0).getUniqueId();
+            progress++;
+            int intruders = groups.size() - 1;
+            status = "<green>" + labelOf(holders.get(0)) + " <gray>" + Locs.mmss(need - progress)
+                    + (intruders > 0 ? " <red>(" + intruders + " intentando quitarla)" : "");
+            if (progress >= need) {
+                win(holders);
+                return;
+            }
+        } else if (groups.isEmpty()) {
             status = "<gray>Zona libre";
         } else if (groups.size() > 1) {
+            // Nadie la tenia y entraron varios a la vez: disputada hasta que quede uno.
             status = "<red>Disputada";
         } else {
             Map.Entry<String, List<Player>> only = groups.entrySet().iterator().next();
             List<Player> group = only.getValue();
-            if (!only.getKey().equals(capKey)) {
-                capKey = only.getKey();
-                progress = 0;
-                capPlayer = group.get(0).getUniqueId();
-                Msg.broadcast("<yellow>" + labelOf(group.get(0)) + " <gray>empezo a capturar <gold>" + active.name);
-            } else {
-                boolean stillThere = false;
-                for (Player p : group) if (p.getUniqueId().equals(capPlayer)) stillThere = true;
-                if (!stillThere) capPlayer = group.get(0).getUniqueId();
-            }
-            progress++;
+            capKey = only.getKey();
+            capPlayer = group.get(0).getUniqueId();
+            progress = 1;
+            Msg.broadcast("<yellow>" + labelOf(group.get(0)) + " <gray>empezo a capturar <gold>" + active.name);
             status = "<green>" + labelOf(group.get(0)) + " <gray>" + Locs.mmss(need - progress);
             if (progress >= need) {
                 win(group);
