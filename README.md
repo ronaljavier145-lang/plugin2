@@ -60,14 +60,66 @@ Si en la consola de Paper sale un error por `api-version`, ajusta `api-version` 
 Ciclo: aviso con cuenta atras (rayo de particulas en la zona) -> cae el cofre bloqueado -> se abre -> desaparece
 o se elimina al saquearlo. Nadie lo puede romper ni explotar.
 
-## Placeholders (PlaceholderAPI) para TAB, holograms, sidebar
+## Placeholders (PlaceholderAPI)
 
-`%vega_level%` `%vega_xp%` `%vega_xp_next%` `%vega_kills%` `%vega_deaths%` `%vega_kdr%` `%vega_streak%` `%vega_best_streak%`
-`%vega_clan%` `%vega_clan_tag%` `%vega_clan_points%` `%vega_bounty_count%` `%vega_quests_done%`
-`%vega_koth_active%` `%vega_airdrops_active%` `%vega_bounty_targets%`
+Se escriben con `%vega_...%` (en el chat con ModernChatInjector van con llaves: `{vega_...}`).
 
-Rankings (para FancyHolograms): `%vega_top_level_1_name%`, `%vega_top_level_1_value%`, igual con `kills`, `streak`, `best`;
-clanes: `%vega_clantop_1_name%`, `%vega_clantop_1_tag%`, `%vega_clantop_1_points%`.
+**Jugador**
+
+| Placeholder | Devuelve |
+|---|---|
+| `%vega_level%` `%vega_xp%` `%vega_xp_next%` | Nivel PvP, XP actual, XP total para el siguiente nivel |
+| `%vega_kills%` `%vega_deaths%` `%vega_kdr%` | Kills, muertes y K/D de VegaCore |
+| `%vega_streak%` `%vega_best_streak%` | Racha actual y mejor racha |
+| `%vega_clan%` | Nombre real del clan (`-` si no tiene) |
+| `%vega_clan_display%` | Nombre visible del clan **con colores** (hex incluido) |
+| `%vega_clan_display_plain%` | Nombre visible sin colores |
+| `%vega_clan_tag%` | Tag con corchetes, ej. `[VEGA]` (vacio si no tiene clan) |
+| `%vega_clan_points%` | Puntos del clan |
+| `%vega_bounty_count%` | Items de recompensa que tiene el jugador encima |
+| `%vega_quests_done%` | Misiones diarias completadas hoy |
+
+**Globales**
+
+| Placeholder | Devuelve |
+|---|---|
+| `%vega_koth_active%` | Nombre interno del KOTH activo (`-` si no hay) |
+| `%vega_koth_active_display%` | Nombre visible del KOTH con colores |
+| `%vega_koth_active_plain%` | Nombre visible sin colores |
+| `%vega_koth_holder%` | Quien lo esta capturando (jugador o clan) |
+| `%vega_koth_progress%` | Progreso de captura 0-100 |
+| `%vega_airdrops_active%` | Cantidad de airdrops activos |
+| `%vega_bounty_targets%` | Cantidad de jugadores con recompensa |
+
+**Rankings** (para FancyHolograms, TAB, DeluxeMenus). `N` = puesto (1, 2, 3...)
+
+| Placeholder | Devuelve |
+|---|---|
+| `%vega_top_level_N_name%` / `%vega_top_level_N_value%` | Jugador y nivel |
+| `%vega_top_kills_N_name%` / `_value%` | Kills |
+| `%vega_top_streak_N_name%` / `_value%` | Racha actual |
+| `%vega_top_best_N_name%` / `_value%` | Mejor racha |
+| `%vega_clantop_N_name%` `_display%` `_tag%` `_points%` | Ranking de clanes |
+
+**En el chat:** EssentialsX Chat no procesa PlaceholderAPI por si solo. Instala **ModernChatInjector** y
+escribe los placeholders con llaves en el formato de chat de Essentials, por ejemplo:
+`format: '{vega_clan_tag} {vega_clan_display} <{DISPLAYNAME}> {MESSAGE}'`.
+TAB, FancyHolograms y DeluxeMenus usan `%...%` directamente.
+
+## Colores en el nombre del clan
+
+El lider usa `/clan displayname <texto>`; acepta `&a`, `&l`, `&#RRGGBB`, `#RRGGBB` y `<#RRGGBB>`,
+por ejemplo `/clan displayname &#ff5500Fuego &lTeam`. `/clan displayname reset` lo restablece.
+No se permite `&k` (texto aleatorio). Largo maximo y permisos en `clans:` del config
+(`color-permission` para dejar los colores solo a ciertos rangos).
+
+## Opciones por KOTH (admin)
+
+- `/koth displayname <koth> <texto>`: nombre visible con colores (`&a`, `&#RRGGBB`...). `reset` para quitarlo.
+- `/koth time <koth> <segundos>`: tiempo de captura propio (0 = usa el global del config).
+- `/koth barcolor <koth> <pink|blue|red|green|yellow|purple|white>`: color de la barra.
+- `/koth info <koth>`: ver su configuracion.
+- En `config.yml`: `koth.keep-capturing-when-contested` para que el contador no se pare si entra otro.
 
 ## Efectos de kill con permisos (LuckPerms)
 
