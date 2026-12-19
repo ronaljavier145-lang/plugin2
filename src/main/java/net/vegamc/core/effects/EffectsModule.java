@@ -20,7 +20,6 @@ import org.bukkit.entity.Player;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Efectos al matar. Cada efecto se define en config.yml (killeffects.effects). */
 public final class EffectsModule implements CommandExecutor, TabCompleter {
     private final VegaCore plugin;
 
@@ -40,7 +39,6 @@ public final class EffectsModule implements CommandExecutor, TabCompleter {
         return perm.isEmpty() || p.hasPermission(perm);
     }
 
-    /** Reproduce el efecto elegido por el killer en la posicion de la victima. */
     public void play(Player killer, Location loc) {
         if (effects() == null) return;
         String id = plugin.stats().get(killer).effect;
@@ -59,7 +57,6 @@ public final class EffectsModule implements CommandExecutor, TabCompleter {
                 try {
                     w.spawnParticle(particle, loc.clone().add(0, 1, 0), e.getInt("count", 40), 0.4, 0.8, 0.4, 0.05);
                 } catch (IllegalArgumentException ignored) {
-                    // particula que requiere datos extra: se ignora
                 }
             }
         }
