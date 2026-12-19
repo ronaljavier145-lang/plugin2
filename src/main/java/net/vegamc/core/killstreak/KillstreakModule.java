@@ -7,7 +7,6 @@ import org.bukkit.entity.Player;
 
 import java.util.Map;
 
-/** Premios por rachas, "shutdown" de rachas enemigas y bounty automatico al server. */
 public final class KillstreakModule {
     private final VegaCore plugin;
 
@@ -19,7 +18,6 @@ public final class KillstreakModule {
         return plugin.getConfig().getConfigurationSection("killstreaks");
     }
 
-    /** XP extra por kill segun la racha actual. */
     public int xpBonus(int streak) {
         ConfigurationSection c = cfg();
         if (c == null) return 0;
@@ -36,7 +34,6 @@ public final class KillstreakModule {
                 "streak", String.valueOf(streak),
                 "victim_streak", String.valueOf(victimStreak));
 
-        // Hitos de racha (5, 10, 25...)
         ConfigurationSection ms = c.getConfigurationSection("milestones");
         String key = String.valueOf(streak);
         if (ms != null && ms.isConfigurationSection(key)) {
@@ -44,12 +41,10 @@ public final class KillstreakModule {
             killer.playSound(killer.getLocation(), "ui.toast.challenge_complete", 1f, 1f);
         }
 
-        // Cortar la racha de alguien
         if (victimStreak >= c.getInt("shutdown.min-streak", 5)) {
             Rewards.give(plugin, killer, c.getConfigurationSection("shutdown"), vars);
         }
 
-        // Bounty automatico del server para quien lleva una racha larga
         ConfigurationSection ab = c.getConfigurationSection("auto-bounty");
         if (ab != null && ab.getBoolean("enabled", true) && plugin.bounties() != null) {
             int every = ab.getInt("every", 10);
