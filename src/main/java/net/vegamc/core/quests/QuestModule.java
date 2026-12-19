@@ -26,7 +26,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-/** Misiones diarias: cada jugador recibe N misiones al azar del pool y se reinician cada dia. */
 public final class QuestModule implements CommandExecutor {
 
     private static final class PlayerQuests {
@@ -97,7 +96,6 @@ public final class QuestModule implements CommandExecutor {
         }
     }
 
-    /** Devuelve las misiones del jugador, generando las de hoy si hace falta. */
     private PlayerQuests ensure(UUID id) {
         PlayerQuests q = map.computeIfAbsent(id, k -> new PlayerQuests());
         String today = today();
@@ -126,12 +124,10 @@ public final class QuestModule implements CommandExecutor {
         }
     }
 
-    /** Suma progreso (kills, victorias, etc). */
     public void add(Player p, QuestType type, int amount) {
         update(p, type, amount, false);
     }
 
-    /** Fija el progreso al maximo alcanzado (para rachas). */
     public void setMax(Player p, QuestType type, int value) {
         update(p, type, value, true);
     }
@@ -166,7 +162,7 @@ public final class QuestModule implements CommandExecutor {
         return ensure(id).done.size();
     }
 
-    // ---------- GUI ----------
+    // gui
 
     @Override
     public boolean onCommand(CommandSender sender, Command c, String label, String[] a) {
