@@ -1,9 +1,4 @@
-# ============================================================
-#  VegaCore - configuracion
-#  Formato de textos: MiniMessage (<red>, <gold>, <bold>, <gradient:#fff:#000>...)
-#  Recompensas: items ("MATERIAL:cantidad") y/o comandos de consola ({player} = jugador)
-#  Para cambiar de modulos activos hay que reiniciar el server.
-# ============================================================
+# config
 
 prefix: "<gradient:#ffb347:#ff5e62><bold>VEGA</bold></gradient> <dark_gray>»</dark_gray> "
 
@@ -17,7 +12,6 @@ modules:
   duels: true
   airdrops: true
 
-# ------------------------------------------------------------
 pvp:
   xp-per-kill: 10                     # XP PvP base por kill
   same-victim-cooldown-seconds: 120   # anti-farmeo: misma victima no cuenta de nuevo en este tiempo
@@ -36,7 +30,6 @@ levels:
       items: ["NETHERITE_INGOT:1"]
       broadcast: "<gold>{player} <gray>alcanzo el nivel PvP <yellow>25"
 
-# ------------------------------------------------------------
 killstreaks:
   xp-bonus-per-streak: 2     # XP extra = 2 * (racha-1), con tope
   xp-bonus-cap: 40
@@ -62,16 +55,13 @@ killstreaks:
     every: 10                # racha 10, 20, 30...
     items: ["DIAMOND:6", "GOLDEN_APPLE:4"]
 
-# ------------------------------------------------------------
 bounties:
   max-items-per-target: 27   # maximo de items en la recompensa de un jugador
   expire-days: 0             # 0 = nunca. Si expira, los items vuelven a quien los puso
 
-# ------------------------------------------------------------
 killeffects:
   default: ""                # id de efecto por defecto para todos ("" = ninguno)
   effects:
-    # permission vacio = lo puede usar cualquiera. Con LuckPerms: vegacore.killeffect.<id>
     flames:
       name: "<gold>Llamas"
       icon: BLAZE_POWDER
@@ -113,11 +103,9 @@ killeffects:
       sound: "entity.generic.explode"
       permission: "vegacore.killeffect.explosion"
 
-# ------------------------------------------------------------
 quests:
   per-day: 3
   timezone: "America/New_York"   # a esta hora local se reinician las misiones (medianoche)
-  # tipos: KILLS, KILLSTREAK, KOTH_WINS, DUEL_WINS, AIRDROPS_LOOTED, BOUNTIES_CLAIMED
   pool:
     cazador:
       name: "Cazador"
@@ -168,7 +156,6 @@ quests:
       rewards:
         items: ["GOLD_INGOT:8"]
 
-# ------------------------------------------------------------
 clans:
   max-members: 10
   max-name-length: 16
@@ -176,17 +163,14 @@ clans:
   friendly-fire: false
   points-per-kill: 1
   invite-timeout-seconds: 60
-  # Nombre visible del clan (/clan displayname <texto>) con colores: &a, &l, &#RRGGBB, #RRGGBB
   allow-colors: true
   color-permission: ""          # vacio = cualquier lider puede usar colores. Ej: "vegacore.clan.colors" para dejarlo solo a rangos
   max-displayname-length: 24    # largo maximo SIN contar los codigos de color
 
-# ------------------------------------------------------------
 koth:
   capture-seconds: 180        # tiempo que hay que mantener la zona sin ser disputado
   max-duration-minutes: 30    # si nadie captura, el evento termina solo
   keep-capturing-when-contested: true   # true = si ya estas capturando y entra otro, el contador sigue hasta que salgas
-                                        # false = el contador se pausa mientras haya otro en la zona
   auto:
     enabled: false            # lanzar KOTH automaticamente rotando entre los que tengas listos
     interval-minutes: 60
@@ -194,7 +178,6 @@ koth:
     items: []
     commands: []              # ej: "crate givekey {player} koth 1"
 
-# ------------------------------------------------------------
 duels:
   stakes-enabled: true        # permitir /duel <jugador> stake (apostar el item de la mano)
   request-timeout-seconds: 30
@@ -216,9 +199,7 @@ duels:
     - ec
     - enderchest
 
-# ------------------------------------------------------------
 airdrops:
-  # Las ZONAS las defines tu en el juego (/airdrop create <nombre>) y el cofre cae en ese bloque exacto.
   warning-seconds: 60         # aviso antes de que caiga
   unlock-seconds: 30          # el cofre cae bloqueado este tiempo (para que se junten los jugadores)
   despawn-minutes: 10         # desaparece si nadie lo saquea
