@@ -35,13 +35,11 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-/** Clanes con invitaciones, chat privado, friendly-fire y ranking por puntos (kills). */
 public final class ClanModule implements CommandExecutor, TabCompleter, Listener {
 
     public static final class Clan {
         public String name;
         public String tag;
-        /** Nombre visible con colores, tal como lo escribio el lider (&a, &#RRGGBB...). Vacio = usa name. */
         public String display = "";
         public UUID owner;
         public final Set<UUID> members = new LinkedHashSet<>();
@@ -53,17 +51,14 @@ public final class ClanModule implements CommandExecutor, TabCompleter, Listener
             return display == null || display.isBlank();
         }
 
-        /** Para meter dentro de mensajes MiniMessage del plugin. */
         public String displayMini() {
             return noDisplay() ? name : Colors.mini(display);
         }
 
-        /** Para PlaceholderAPI (formato clasico con hex incluido). */
         public String displayLegacy() {
             return noDisplay() ? name : Colors.legacy(display);
         }
 
-        /** Sin colores. */
         public String displayPlain() {
             return noDisplay() ? name : Colors.plain(display);
         }
@@ -102,7 +97,7 @@ public final class ClanModule implements CommandExecutor, TabCompleter, Listener
     public void disable() {
     }
 
-    // ---------- Persistencia ----------
+    // persistencia
 
     private void load() {
         ConfigurationSection root = file.yaml().getConfigurationSection("clans");
@@ -147,7 +142,7 @@ public final class ClanModule implements CommandExecutor, TabCompleter, Listener
         }
     }
 
-    // ---------- API para otros modulos ----------
+    // api para otros modulos
 
     public Clan clanOf(UUID id) {
         return byMember.get(id);
@@ -167,7 +162,7 @@ public final class ClanModule implements CommandExecutor, TabCompleter, Listener
         file.dirty();
     }
 
-    // ---------- Eventos ----------
+    // eventos
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onDamage(EntityDamageByEntityEvent e) {
@@ -223,7 +218,7 @@ public final class ClanModule implements CommandExecutor, TabCompleter, Listener
         }
     }
 
-    // ---------- Comandos ----------
+    // comandos
 
     @Override
     public boolean onCommand(CommandSender s, Command c, String label, String[] a) {
