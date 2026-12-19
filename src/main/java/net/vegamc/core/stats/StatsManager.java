@@ -17,7 +17,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/** Estadisticas PvP (kills, muertes, racha) y niveles por XP. */
 public final class StatsManager {
 
     public static final class Stats {
@@ -90,7 +89,6 @@ public final class StatsManager {
         return map.computeIfAbsent(id, k -> new Stats());
     }
 
-    /** Obtiene las stats y mantiene actualizado el nombre. */
     public Stats get(Player p) {
         Stats s = get(p.getUniqueId());
         if (!p.getName().equals(s.name)) {
@@ -118,7 +116,7 @@ public final class StatsManager {
         return out;
     }
 
-    // ---------- Niveles ----------
+    // niveles
 
     private double curve() {
         return Math.max(1, plugin.getConfig().getDouble("levels.xp-curve", 50));
@@ -128,7 +126,6 @@ public final class StatsManager {
         return (int) Math.floor(Math.sqrt(xp / curve())) + 1;
     }
 
-    /** XP total necesaria para alcanzar un nivel. */
     public long xpFor(int level) {
         return (long) (curve() * Math.pow(Math.max(0, level - 1), 2));
     }
@@ -153,9 +150,8 @@ public final class StatsManager {
                 Map.of("level", String.valueOf(level)));
     }
 
-    // ---------- Rankings ----------
+    // rankings
 
-    /** type: level | kills | streak | best */
     public List<Map.Entry<UUID, Stats>> top(String type, int limit) {
         long now = System.currentTimeMillis();
         if (now - topCacheTime > 10_000) {

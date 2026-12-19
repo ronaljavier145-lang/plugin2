@@ -14,10 +14,8 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-/** Punto central de kills: reparte cada muerte PvP a todos los modulos en orden. */
 public final class PvpListener implements Listener {
     private final VegaCore plugin;
-    /** killer -> (victima -> ultima vez) para evitar farmeo de la misma victima. */
     private final Map<UUID, Map<UUID, Long>> recent = new HashMap<>();
 
     public PvpListener(VegaCore plugin) {
@@ -40,7 +38,6 @@ public final class PvpListener implements Listener {
         Player killer = victim.getKiller();
         StatsManager sm = plugin.stats();
 
-        // Las muertes dentro de un duelo no cuentan como kill/muerte normal.
         if (plugin.duels() != null && plugin.duels().consumeDuelDeath(victim.getUniqueId())) return;
 
         StatsManager.Stats vs = sm.get(victim);
@@ -51,7 +48,6 @@ public final class PvpListener implements Listener {
 
         if (killer == null || killer.getUniqueId().equals(victim.getUniqueId())) return;
 
-        // Anti-farmeo: la misma victima no cuenta dos veces en poco tiempo.
         long now = System.currentTimeMillis();
         long cooldown = plugin.getConfig().getLong("pvp.same-victim-cooldown-seconds", 120) * 1000L;
         Map<UUID, Long> mine = recent.computeIfAbsent(killer.getUniqueId(), k -> new HashMap<>());
