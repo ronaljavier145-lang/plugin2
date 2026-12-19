@@ -26,14 +26,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Recompensas por cabezas pagadas con ITEMS (no hay economia).
- * Quien mata al objetivo recibe todos los items que la gente puso sobre el.
- */
 public final class BountyModule implements CommandExecutor, TabCompleter {
 
     private static final class Entry {
-        UUID setter; // null = puesto por el server
+        UUID setter;
         ItemStack item;
         long time;
 
@@ -60,7 +56,7 @@ public final class BountyModule implements CommandExecutor, TabCompleter {
     public void disable() {
     }
 
-    // ---------- Persistencia ----------
+    // persistencia
 
     private void load() {
         ConfigurationSection root = file.yaml().getConfigurationSection("bounties");
@@ -100,7 +96,7 @@ public final class BountyModule implements CommandExecutor, TabCompleter {
         }
     }
 
-    // ---------- Logica ----------
+    // logica
 
     public int countOn(UUID target) {
         List<Entry> l = bounties.get(target);
@@ -111,7 +107,6 @@ public final class BountyModule implements CommandExecutor, TabCompleter {
         return bounties.size();
     }
 
-    /** Bounty puesto por el propio server (por ejemplo por una racha larga). */
     public void addServerBounty(Player target, List<String> specs, int streak) {
         List<Entry> list = bounties.computeIfAbsent(target.getUniqueId(), k -> new ArrayList<>());
         for (String spec : specs) {
@@ -123,7 +118,6 @@ public final class BountyModule implements CommandExecutor, TabCompleter {
                 + "<gray>! El server puso recompensa por su cabeza. <white>/bounty view " + target.getName());
     }
 
-    /** Llamado desde PvpListener cuando un jugador mata a otro (kill valida). */
     public void onKill(Player killer, Player victim) {
         List<Entry> list = bounties.remove(victim.getUniqueId());
         if (list == null || list.isEmpty()) return;
@@ -157,7 +151,7 @@ public final class BountyModule implements CommandExecutor, TabCompleter {
         if (changed) file.dirty();
     }
 
-    // ---------- GUIs ----------
+    // guis
 
     private void openList(Player p) {
         if (bounties.isEmpty()) {
@@ -199,7 +193,7 @@ public final class BountyModule implements CommandExecutor, TabCompleter {
         p.openInventory(gui.getInventory());
     }
 
-    // ---------- Comandos ----------
+    // comandos
 
     @Override
     public boolean onCommand(CommandSender s, Command c, String label, String[] a) {
