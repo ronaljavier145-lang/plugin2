@@ -10,17 +10,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Placeholders %vega_...%
- *
- * Jugador: level, xp, xp_next, kills, deaths, kdr, streak, best_streak, clan, clan_tag, clan_points,
- *          bounty_count, quests_done
- *          clan_display (con colores), clan_display_plain (sin colores)
- * Globales: koth_active, koth_active_display, koth_active_plain, koth_holder, koth_progress,
- *           airdrops_active, bounty_targets
- * Rankings: top_<level|kills|streak|best>_<N>_name / _value   (ej: %vega_top_kills_1_name%)
- *           clantop_<N>_name / _display / _tag / _points
- */
 public final class VegaExpansion extends PlaceholderExpansion {
     private final VegaCore plugin;
 
@@ -53,7 +42,7 @@ public final class VegaExpansion extends PlaceholderExpansion {
         StatsManager sm = plugin.stats();
         String p = params.toLowerCase();
 
-        // ---- globales ----
+        // globales
         switch (p) {
             case "koth_active" -> {
                 return plugin.koth() == null || plugin.koth().activeName().isEmpty() ? "-" : plugin.koth().activeName();
@@ -80,9 +69,9 @@ public final class VegaExpansion extends PlaceholderExpansion {
             }
         }
 
-        // ---- rankings ----
+        // rankings
         if (p.startsWith("top_")) {
-            String[] parts = p.split("_"); // top, type, n, field
+            String[] parts = p.split("_");
             if (parts.length != 4) return "";
             int n = parseIndex(parts[2]);
             if (n < 1) return "";
@@ -92,7 +81,7 @@ public final class VegaExpansion extends PlaceholderExpansion {
             return parts[3].equals("name") ? st.name : String.valueOf(sm.valueOf(parts[1], st));
         }
         if (p.startsWith("clantop_")) {
-            String[] parts = p.split("_"); // clantop, n, field
+            String[] parts = p.split("_");
             if (parts.length != 3 || plugin.clans() == null) return "";
             int n = parseIndex(parts[1]);
             if (n < 1) return "";
@@ -108,7 +97,7 @@ public final class VegaExpansion extends PlaceholderExpansion {
             };
         }
 
-        // ---- por jugador ----
+        // por jugador
         if (player == null) return "";
         UUID id = player.getUniqueId();
         StatsManager.Stats st = sm.get(id);
