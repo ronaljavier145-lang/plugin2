@@ -7,10 +7,6 @@ import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 
 import java.util.regex.Pattern;
 
-/**
- * Colores escritos por jugadores o admins: acepta &amp;a, &amp;l, &amp;#RRGGBB, #RRGGBB y &lt;#RRGGBB&gt;.
- * Se convierte siempre a Component (nunca se interpreta como MiniMessage crudo), asi que es seguro.
- */
 public final class Colors {
     private static final LegacyComponentSerializer AMP = LegacyComponentSerializer.builder()
             .character('&').hexColors().build();
@@ -28,7 +24,7 @@ public final class Colors {
         String s = raw == null ? "" : raw.trim();
         s = BRACE_HEX.matcher(s).replaceAll("&#$1");
         s = BARE_HEX.matcher(s).replaceAll("&#$1");
-        s = OBFUSCATED.matcher(s).replaceAll(""); // sin texto "glitch" (&k)
+        s = OBFUSCATED.matcher(s).replaceAll("");
         return s;
     }
 
@@ -40,17 +36,14 @@ public final class Colors {
         return AMP.deserialize(normalize(raw));
     }
 
-    /** Texto sin colores (para contar largo, comparar o mostrar donde no hay color). */
     public static String plain(String raw) {
         return PlainTextComponentSerializer.plainText().serialize(component(raw));
     }
 
-    /** Para meter dentro de otros mensajes MiniMessage del plugin. */
     public static String mini(String raw) {
         return MiniMessage.miniMessage().serialize(component(raw));
     }
 
-    /** Formato clasico con simbolo de seccion, listo para devolver desde PlaceholderAPI (hex incluido). */
     public static String legacy(String raw) {
         return SECTION.serialize(component(raw));
     }

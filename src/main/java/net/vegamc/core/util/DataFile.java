@@ -6,7 +6,6 @@ import org.bukkit.plugin.java.JavaPlugin;
 import java.io.File;
 import java.io.IOException;
 
-/** Archivo YAML de datos con guardado diferido ("dirty"). */
 public final class DataFile {
     private final JavaPlugin plugin;
     private final File file;
@@ -25,7 +24,6 @@ public final class DataFile {
         return yaml;
     }
 
-    /** Se ejecuta justo antes de escribir el archivo (para volcar datos en memoria al YAML). */
     public void beforeSave(Runnable r) {
         this.beforeSave = r;
     }

@@ -6,7 +6,6 @@ import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.file.FileConfiguration;
 
-/** Mensajes con MiniMessage y prefijo configurable. */
 public final class Msg {
     private static final MiniMessage MM = MiniMessage.miniMessage();
     private static String prefix = "";

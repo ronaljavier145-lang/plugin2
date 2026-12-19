@@ -9,16 +9,6 @@ import org.bukkit.inventory.ItemStack;
 import java.util.HashMap;
 import java.util.Map;
 
-/**
- * Entrega recompensas definidas en config:
- * <pre>
- * items: ["DIAMOND:5"]
- * commands: ["crate givekey {player} vote 1"]
- * message: "texto solo para el jugador"
- * broadcast: "texto para todo el server"
- * </pre>
- * Variables: {player} y las que pase quien llama ({streak}, {victim}, {level}...).
- */
 public final class Rewards {
     private Rewards() {}
 

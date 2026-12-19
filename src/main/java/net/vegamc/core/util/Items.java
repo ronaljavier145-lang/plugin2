@@ -13,7 +13,6 @@ import java.util.List;
 public final class Items {
     private Items() {}
 
-    /** Convierte "DIAMOND:5" (o "DIAMOND") en un ItemStack. Devuelve null si es invalido. */
     public static ItemStack parse(String spec) {
         if (spec == null || spec.isBlank()) return null;
         String[] p = spec.trim().split(":");
@@ -29,7 +28,6 @@ public final class Items {
         return new ItemStack(m, amount);
     }
 
-    /** Item decorativo para GUIs: nombre y lore en MiniMessage, sin cursiva por defecto. */
     public static ItemStack icon(Material material, String name, List<String> lore, boolean glow) {
         ItemStack item = new ItemStack(material);
         ItemMeta meta = item.getItemMeta();
@@ -49,7 +47,6 @@ public final class Items {
         return i == null || i.getType().isAir() || i.getAmount() <= 0;
     }
 
-    /** Filtra una lista cruda de YAML dejando solo ItemStacks validos. */
     public static List<ItemStack> readList(List<?> raw) {
         List<ItemStack> out = new ArrayList<>();
         if (raw == null) return out;
@@ -59,7 +56,6 @@ public final class Items {
         return out;
     }
 
-    /** Todos los items no vacios de un inventario. */
     public static List<ItemStack> contents(Inventory inv) {
         List<ItemStack> out = new ArrayList<>();
         for (ItemStack it : inv.getContents()) {

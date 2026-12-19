@@ -17,10 +17,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Items que no se pudieron entregar (inventario lleno o jugador offline).
- * Se guardan en disco y se reclaman con /claim, asi nunca se pierde una recompensa.
- */
 public final class PendingItems implements Listener, CommandExecutor {
     private final VegaCore plugin;
     private final DataFile file;
@@ -30,7 +26,6 @@ public final class PendingItems implements Listener, CommandExecutor {
         this.file = plugin.dataFile("pending-items.yml");
     }
 
-    /** Entrega al inventario; lo que no quepa (o si esta offline) queda guardado. */
     public void give(UUID id, ItemStack item) {
         if (Items.isEmpty(item)) return;
         Player p = Bukkit.getPlayer(id);

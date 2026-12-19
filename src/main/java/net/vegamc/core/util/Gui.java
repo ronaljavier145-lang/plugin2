@@ -9,7 +9,6 @@ import org.bukkit.inventory.InventoryHolder;
 
 import java.util.function.Consumer;
 
-/** Inventario propio de VegaCore (bloqueado por defecto = solo lectura). */
 public final class Gui implements InventoryHolder {
     private final Inventory inventory;
     private boolean locked = true;
