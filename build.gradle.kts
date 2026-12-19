@@ -12,7 +12,6 @@ repositories {
 }
 
 dependencies {
-    // Si esta linea falla al resolver, usa una version exacta, por ejemplo: 26.3.build.258-stable
     compileOnly("io.papermc.paper:paper-api:26.3.build.+")
     compileOnly("me.clip:placeholderapi:2.11.6")
 }
