@@ -45,11 +45,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * Duelos 1v1 en arenas que defines tu. Con apuesta opcional de items:
- * cada jugador pone un item y el ganador se queda con los dos.
- * Los duelos NO matan: al llegar a 0 de vida el duelo termina y ambos vuelven curados.
- */
 public final class DuelModule implements CommandExecutor, TabCompleter, Listener {
 
     private static final class Arena {
@@ -111,7 +106,6 @@ public final class DuelModule implements CommandExecutor, TabCompleter, Listener
     }
 
     public void disable() {
-        // Si el server se apaga en medio de un duelo, se termina como empate (devuelve apuestas).
         for (Duel d : new ArrayList<>(new HashSet<>(duels.values()))) end(d, null);
     }
 
@@ -119,12 +113,11 @@ public final class DuelModule implements CommandExecutor, TabCompleter, Listener
         return duels.containsKey(id);
     }
 
-    /** True una sola vez si la muerte fue parte de un duelo (PvpListener no debe contarla). */
     public boolean consumeDuelDeath(UUID id) {
         return duelDeaths.remove(id);
     }
 
-    // ---------- Persistencia ----------
+    // persistencia
 
     private void loadArenas() {
         ConfigurationSection root = file.yaml().getConfigurationSection("arenas");
@@ -148,7 +141,6 @@ public final class DuelModule implements CommandExecutor, TabCompleter, Listener
         }
     }
 
-    /** Al arrancar: devuelve a sus duenos las apuestas que quedaron en deposito por un crash. */
     private void returnEscrow() {
         YamlConfiguration y = file.yaml();
         ConfigurationSection esc = y.getConfigurationSection("escrow");
@@ -164,7 +156,7 @@ public final class DuelModule implements CommandExecutor, TabCompleter, Listener
         file.dirty();
     }
 
-    // ---------- Flujo del duelo ----------
+    // flujo del duelo
 
     private Arena freeArena() {
         for (Arena ar : arenas.values()) if (ar.ready() && !ar.busy) return ar;
@@ -235,7 +227,6 @@ public final class DuelModule implements CommandExecutor, TabCompleter, Listener
         }
     }
 
-    /** Termina el duelo. winner == null = empate (se devuelven las apuestas). */
     private void end(Duel d, UUID winner) {
         if (d.ended) return;
         d.ended = true;
@@ -261,11 +252,10 @@ public final class DuelModule implements CommandExecutor, TabCompleter, Listener
             Location back = id.equals(d.a) ? d.backA : d.backB;
             Player p = Bukkit.getPlayer(id);
             if (p == null) {
-                // Desconectado: volvera al lugar de origen cuando entre.
                 Locs.put(y, "returns." + id, back);
                 continue;
             }
-            if (p.isDead()) continue; // se usa respawnAt
+            if (p.isDead()) continue;
             heal(p);
             p.teleport(back);
         }
@@ -288,7 +278,7 @@ public final class DuelModule implements CommandExecutor, TabCompleter, Listener
         p.setFireTicks(0);
     }
 
-    // ---------- Eventos ----------
+    // eventos
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onDamage(EntityDamageEvent e) {
@@ -303,7 +293,7 @@ public final class DuelModule implements CommandExecutor, TabCompleter, Listener
         if (remaining > 0) return;
         if (p.getInventory().getItemInMainHand().getType() == Material.TOTEM_OF_UNDYING
                 || p.getInventory().getItemInOffHand().getType() == Material.TOTEM_OF_UNDYING) {
-            return; // deja que el totem funcione
+            return;
         }
         e.setCancelled(true);
         end(d, d.other(p.getUniqueId()));
@@ -319,10 +309,9 @@ public final class DuelModule implements CommandExecutor, TabCompleter, Listener
         Duel dv = duels.get(victim.getUniqueId());
         Duel da = duels.get(attacker.getUniqueId());
         if (dv == null && da == null) return;
-        if (dv != da) e.setCancelled(true); // nadie de fuera puede meterse en un duelo
+        if (dv != da) e.setCancelled(true);
     }
 
-    /** Respaldo: si alguien muere igual (por ejemplo /kill), se trata como derrota sin perder items. */
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onDeath(PlayerDeathEvent e) {
         Player p = e.getEntity();
@@ -384,7 +373,7 @@ public final class DuelModule implements CommandExecutor, TabCompleter, Listener
         }
     }
 
-    // ---------- Comandos ----------
+    // comandos
 
     @Override
     public boolean onCommand(CommandSender s, Command c, String label, String[] a) {
