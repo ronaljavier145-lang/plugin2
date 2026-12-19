@@ -55,7 +55,6 @@ public final class VegaCore extends JavaPlugin {
         stats = new StatsManager(this);
         cmd("vstats", new StatsCommand(this));
 
-        // Orden importa: los modulos que otros usan van primero.
         if (enabled("killeffects")) effects = new EffectsModule(this);
         if (enabled("quests")) quests = new QuestModule(this);
         if (enabled("clans")) clans = new ClanModule(this);
@@ -72,7 +71,6 @@ public final class VegaCore extends JavaPlugin {
             getLogger().info("PlaceholderAPI detectado: placeholders %vega_...% registrados.");
         }
 
-        // Guardado automatico cada 30s
         Bukkit.getScheduler().runTaskTimer(this, this::saveAll, 600L, 600L);
         getLogger().info("VegaCore activado.");
     }
@@ -96,14 +94,12 @@ public final class VegaCore extends JavaPlugin {
         for (DataFile f : files) f.saveIfDirty();
     }
 
-    /** Crea un archivo de datos que se guarda solo. */
     public DataFile dataFile(String name) {
         DataFile f = new DataFile(this, name);
         files.add(f);
         return f;
     }
 
-    /** Registra el ejecutor (y tab-completer si lo implementa) de un comando de plugin.yml. */
     public void cmd(String name, CommandExecutor ex) {
         PluginCommand c = getCommand(name);
         if (c == null) {
