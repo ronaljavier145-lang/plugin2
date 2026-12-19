@@ -45,11 +45,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 
-/**
- * Airdrops en ZONAS FIJAS que tu defines (nada aleatorio en el mapa).
- * Cada zona tiene su propio loot. Ciclo: aviso -> cae el cofre (bloqueado) -> se abre -> desaparece.
- * Pueden lanzarse a mano o automaticamente (rotando entre tus zonas).
- */
 public final class AirdropModule implements CommandExecutor, TabCompleter, Listener {
 
     private static final class Zone {
@@ -100,7 +95,7 @@ public final class AirdropModule implements CommandExecutor, TabCompleter, Liste
         return active.size();
     }
 
-    // ---------- Persistencia ----------
+    // persistencia
 
     private void load() {
         ConfigurationSection root = file.yaml().getConfigurationSection("zones");
@@ -133,7 +128,7 @@ public final class AirdropModule implements CommandExecutor, TabCompleter, Liste
         return Math.max(1, file.yaml().getInt("settings.interval", plugin.getConfig().getInt("airdrops.auto.interval-minutes", 30)));
     }
 
-    // ---------- Automatico ----------
+    // automatico
 
     private void autoTick() {
         if (!autoEnabled()) {
@@ -156,7 +151,7 @@ public final class AirdropModule implements CommandExecutor, TabCompleter, Liste
         }
     }
 
-    // ---------- Ciclo de un airdrop ----------
+    // ciclo de un airdrop
 
     private boolean start(Zone z) {
         String key = z.name.toLowerCase();
@@ -182,10 +177,6 @@ public final class AirdropModule implements CommandExecutor, TabCompleter, Liste
         return true;
     }
 
-    /**
-     * Punto aleatorio dentro de airdrops.random-area, en la superficie (encima del bloque solido mas alto).
-     * Devuelve null si la opcion esta desactivada o no encuentra un sitio valido; entonces se usa la zona fija.
-     */
     private Location randomSurface() {
         ConfigurationSection a = plugin.getConfig().getConfigurationSection("airdrops.random-area");
         if (a == null || !a.getBoolean("enabled", false)) return null;
@@ -204,7 +195,7 @@ public final class AirdropModule implements CommandExecutor, TabCompleter, Liste
             int z = rnd.nextInt(minZ, maxZ + 1);
             int y = w.getHighestBlockYAt(x, z, HeightMap.MOTION_BLOCKING_NO_LEAVES);
             Block ground = w.getBlockAt(x, y, z);
-            if (ground.isLiquid() || !ground.getType().isSolid()) continue;   // evita agua/lava
+            if (ground.isLiquid() || !ground.getType().isSolid()) continue;
             if (y + 1 >= w.getMaxHeight()) continue;
             return new Location(w, x, y + 1, z);
         }
@@ -304,7 +295,7 @@ public final class AirdropModule implements CommandExecutor, TabCompleter, Liste
         return null;
     }
 
-    // ---------- Eventos ----------
+    // eventos
 
     @EventHandler(ignoreCancelled = true)
     public void onInteract(PlayerInteractEvent e) {
@@ -347,7 +338,7 @@ public final class AirdropModule implements CommandExecutor, TabCompleter, Liste
         Bukkit.getScheduler().runTask(plugin, () -> remove(d));
     }
 
-    // ---------- Comandos ----------
+    // comandos
 
     @Override
     public boolean onCommand(CommandSender s, Command c, String label, String[] a) {
