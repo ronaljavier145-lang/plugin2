@@ -36,10 +36,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * KOTH: zona cuboide definida por ti. Gana quien (jugador o clan) la mantenga sin ser disputado
- * durante el tiempo de captura. El premio es el loot que configures + comandos/items de config.yml.
- */
 public final class KothModule implements CommandExecutor, TabCompleter, Listener {
 
     private static final class Koth {
@@ -47,9 +43,9 @@ public final class KothModule implements CommandExecutor, TabCompleter, Listener
         Location p1;
         Location p2;
         List<ItemStack> loot = new ArrayList<>();
-        String displayName = "";     // nombre visible con colores (&a, &#RRGGBB); vacio = name
-        int captureSeconds = 0;      // 0 = usa koth.capture-seconds de config
-        String barColor = "YELLOW";  // PINK, BLUE, RED, GREEN, YELLOW, PURPLE, WHITE
+        String displayName = "";
+        int captureSeconds = 0;
+        String barColor = "YELLOW";
 
         Koth(String name) {
             this.name = name;
@@ -100,7 +96,6 @@ public final class KothModule implements CommandExecutor, TabCompleter, Listener
     private final DataFile file;
     private final Map<String, Koth> koths = new LinkedHashMap<>();
 
-    // Estado del evento activo
     private Koth active;
     private String capKey;
     private String capLabel;
@@ -131,7 +126,6 @@ public final class KothModule implements CommandExecutor, TabCompleter, Listener
         return active == null ? "" : active.name;
     }
 
-    /** Nombre visible con colores en formato clasico (para PlaceholderAPI). */
     public String activeDisplayLegacy() {
         return active == null ? "" : Colors.legacy(active.display());
     }
@@ -140,12 +134,10 @@ public final class KothModule implements CommandExecutor, TabCompleter, Listener
         return active == null ? "" : Colors.plain(active.display());
     }
 
-    /** Quien esta capturando (jugador o clan), sin colores. Vacio si nadie. */
     public String holderLabel() {
         return active == null || capLabel == null ? "" : capLabel;
     }
 
-    /** Progreso de captura 0-100. */
     public int progressPercent() {
         if (active == null) return 0;
         int need = captureNeeded(active);
@@ -157,7 +149,7 @@ public final class KothModule implements CommandExecutor, TabCompleter, Listener
         return Math.max(5, s);
     }
 
-    // ---------- Persistencia ----------
+    // persistencia
 
     private void load() {
         ConfigurationSection root = file.yaml().getConfigurationSection("koths");
@@ -190,7 +182,7 @@ public final class KothModule implements CommandExecutor, TabCompleter, Listener
         }
     }
 
-    // ---------- Evento ----------
+    // evento
 
     private void autoStart() {
         if (!plugin.getConfig().getBoolean("koth.auto.enabled", false) || active != null) return;
@@ -267,7 +259,6 @@ public final class KothModule implements CommandExecutor, TabCompleter, Listener
         String status;
         List<Player> holders = capKey == null ? null : groups.get(capKey);
 
-        // El que capturaba se fue de la zona: se reinicia el control.
         if (capKey != null && holders == null) {
             if (groups.isEmpty()) Msg.broadcast("<gray>La zona del KOTH <white>" + active.displayMini() + " <gray>quedo libre.");
             capKey = null;
@@ -277,7 +268,6 @@ public final class KothModule implements CommandExecutor, TabCompleter, Listener
         }
 
         if (holders != null) {
-            // Quien ya capturaba sigue dentro: el contador NO se detiene aunque entren otros.
             boolean stillThere = false;
             for (Player p : holders) if (p.getUniqueId().equals(capPlayer)) stillThere = true;
             if (!stillThere) capPlayer = holders.get(0).getUniqueId();
@@ -298,7 +288,6 @@ public final class KothModule implements CommandExecutor, TabCompleter, Listener
         } else if (groups.isEmpty()) {
             status = "<gray>Zona libre";
         } else if (groups.size() > 1) {
-            // Nadie la tenia y entraron varios a la vez: disputada hasta que quede uno.
             status = "<red>Disputada";
         } else {
             Map.Entry<String, List<Player>> only = groups.entrySet().iterator().next();
@@ -347,7 +336,7 @@ public final class KothModule implements CommandExecutor, TabCompleter, Listener
         if (bar != null) e.getPlayer().showBossBar(bar);
     }
 
-    // ---------- Comandos ----------
+    // comandos
 
     @Override
     public boolean onCommand(CommandSender s, Command c, String label, String[] a) {
